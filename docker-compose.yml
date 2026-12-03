@@ -1,0 +1,89 @@
+# Hạ tầng Docker Compose cho Hệ Thống Gửi Thông Báo Hàng Loạt (Giai đoạn 1)
+# Tất cả các cổng chỉ bind vào 127.0.0.1 để phục vụ phát triển an toàn trên máy local.
+
+services:
+  # ----------------------------------------------------------------------------
+  # MySQL 8.4: Lưu trữ thông tin chiến dịch, người nhận, job và trạng thái gửi
+  # ----------------------------------------------------------------------------
+  mysql:
+    image: mysql:8.4
+    container_name: notification_mysql
+    restart: unless-stopped
+    environment:
+      # Thông tin khởi tạo database và tài khoản ứng dụng đọc từ file .env
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      # Ánh xạ cổng 3307 trên máy chủ (127.0.0.1) sang cổng 3306 trong container
+      - "127.0.0.1:3307:3306"
+    volumes:
+      # Volume bền vững lưu dữ liệu MySQL qua các lần khởi động lại container
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      # Kiểm tra MySQL sẵn sàng nhận kết nối TCP với tài khoản ứng dụng
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - notification_network
+
+  # ----------------------------------------------------------------------------
+  # RabbitMQ 4 (kèm Management UI): Nhận và phân phối Job gửi thông báo
+  # ----------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: notification_rabbitmq
+    restart: unless-stopped
+    environment:
+      # Tài khoản đăng nhập AMQP & Management UI đọc từ file .env
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    ports:
+      # Cổng AMQP 5672 và cổng Management UI 15672 chỉ bind về 127.0.0.1
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      # Volume lưu trạng thái queue, exchange và dữ liệu broker
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      # Kiểm tra RabbitMQ broker đang hoạt động bình thường
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - notification_network
+
+  # ----------------------------------------------------------------------------
+  # Mailpit: Máy chủ SMTP thử nghiệm và giao diện xem email gửi ra ở môi trường dev
+  # ----------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: notification_mailpit
+    restart: unless-stopped
+    ports:
+      # Cổng SMTP 1025 và giao diện web 8025 chỉ bind về 127.0.0.1
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      # Kiểm tra endpoint sẵn sàng nội bộ của Mailpit
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - notification_network
+
+volumes:
+  mysql_data:
+  rabbitmq_data:
+
+networks:
+  notification_network:
+    driver: bridge
