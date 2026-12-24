@@ -10,6 +10,7 @@
     "publisher:start": "node src/publisher.js",
     "publisher:dev": "node --watch src/publisher.js",
     "admin:create": "node scripts/create-admin.js",
+    "admin:reset-password": "node scripts/reset-admin-password.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
