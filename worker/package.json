@@ -1,0 +1,19 @@
+{
+  "name": "notification-system-worker",
+  "version": "1.0.0",
+  "description": "Notification Workers xử lý gửi thông báo từ RabbitMQ cho Hệ thống gửi thông báo hàng loạt (Giai đoạn 5)",
+  "type": "module",
+  "main": "src/worker.js",
+  "scripts": {
+    "start": "node src/worker.js",
+    "dev": "node --watch src/worker.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.5",
+    "dotenv": "^16.6.1",
+    "mysql2": "^3.14.0",
+    "nodemailer": "^7.0.3",
+    "zod": "^3.25.0"
+  }
+}
