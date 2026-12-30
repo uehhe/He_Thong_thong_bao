@@ -3,6 +3,7 @@
 Đồ án môn **Phát triển ứng dụng phân tán**.  
 Họ Và Tên: Đinh Xuân Mạnh
 Mã Sinh Viên: DTC245200270
+
 Kiến trúc tổng thể: `Admin Client → Campaign API → MySQL / RabbitMQ → Notification Workers`.
 
 > Tài liệu này hướng dẫn thiết lập, vận hành hạ tầng **Giai đoạn 1**, **Database MySQL (Giai đoạn 2)**, **Campaign API (Giai đoạn 3)**, **Outbox Publisher (Giai đoạn 4)**, **Notification Workers (Giai đoạn 5)** và **Frontend Admin Client (Giai đoạn 6)**.
