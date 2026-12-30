@@ -2,6 +2,7 @@
 
 Đồ án môn **Phát triển ứng dụng phân tán**.  
 Họ Và Tên: Đinh Xuân Mạnh
+
 Mã Sinh Viên: DTC245200270
 
 Kiến trúc tổng thể: `Admin Client → Campaign API → MySQL / RabbitMQ → Notification Workers`.
