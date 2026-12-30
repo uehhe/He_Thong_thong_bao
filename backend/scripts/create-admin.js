@@ -43,7 +43,49 @@ function askQuestion(rl, promptText) {
   });
 }
 
-function askHidden(promptText) {
+/**
+ * Xử lý từng chunk dữ liệu raw TTY trên Windows PowerShell / VS Code Terminal:
+ * - Hỗ trợ chunk nhiều ký tự (dán mật khẩu, CRLF \r\n).
+ * - Loại bỏ chuỗi ANSI escape (Bracketed Paste \x1b[200~, phím mũi tên, Delete...).
+ * - Xử lý Backspace (\b, \x7f) và tín hiệu kết thúc (\r, \n, Ctrl+D).
+ */
+export function applyRawInputChunk(currentValue, rawChunk) {
+  // Loại bỏ chuỗi điều khiển ANSI CSI (ví dụ \x1b[200~, \x1b[201~, \x1b[A, \x1b[3~)
+  const sanitized = String(rawChunk).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '');
+
+  let value = currentValue;
+  let done = false;
+  let aborted = false;
+  let maskDelta = 0;
+
+  for (const ch of sanitized) {
+    if (ch === '\u0003') {
+      aborted = true;
+      break;
+    }
+    if (ch === '\r' || ch === '\n' || ch === '\u0004') {
+      done = true;
+      break;
+    }
+    if (ch === '\u007f' || ch === '\b') {
+      if (value.length > 0) {
+        value = value.slice(0, -1);
+        maskDelta -= 1;
+      }
+      continue;
+    }
+    // Bỏ qua các ký tự điều khiển không in được (ASCII < 0x20)
+    if (ch.charCodeAt(0) < 32) {
+      continue;
+    }
+    value += ch;
+    maskDelta += 1;
+  }
+
+  return { value, done, aborted, maskDelta };
+}
+
+export function askHidden(promptText) {
   return new Promise((resolve) => {
     const stdin = process.stdin;
     const stdout = process.stdout;
@@ -52,7 +94,7 @@ function askHidden(promptText) {
       const rl = readline.createInterface({ input: stdin, output: stdout });
       rl.question(promptText, (ans) => {
         rl.close();
-        resolve(ans);
+        resolve(ans.replace(/\r?\n$/, ''));
       });
       return;
     }
@@ -63,23 +105,30 @@ function askHidden(promptText) {
     stdin.setEncoding('utf8');
 
     let value = '';
-    const onData = (char) => {
-      if (char === '\r' || char === '\n' || char === '\u0004') {
+    const onData = (chunk) => {
+      const result = applyRawInputChunk(value, chunk);
+      value = result.value;
+
+      if (result.maskDelta > 0) {
+        stdout.write('*'.repeat(result.maskDelta));
+      } else if (result.maskDelta < 0) {
+        stdout.write('\b \b'.repeat(Math.abs(result.maskDelta)));
+      }
+
+      if (result.aborted) {
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdin.removeListener('data', onData);
+        stdout.write('\n');
+        process.exit(130);
+      }
+
+      if (result.done) {
         stdin.setRawMode(false);
         stdin.pause();
         stdin.removeListener('data', onData);
         stdout.write('\n');
         resolve(value);
-      } else if (char === '\u0003') {
-        stdin.setRawMode(false);
-        stdout.write('\n');
-        process.exit(130);
-      } else if (char === '\u007f' || char === '\b') {
-        if (value.length > 0) {
-          value = value.slice(0, -1);
-        }
-      } else {
-        value += char;
       }
     };
 
